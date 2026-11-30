@@ -109,30 +109,49 @@ function renderNature() {
   const pL = (CONFIG.pLow * 100).toFixed(0);
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 3: Nature's Chance Event</h2>
-      <p>Nature decides market demand. Neither player controls it. The probabilities are fixed and shown below.</p>
-      <div class="prob-bar">
-        <div class="hi" style="width:${pH}%">High ${pH}%</div>
-        <div class="lo" style="width:${pL}%">Low ${pL}%</div>
-      </div>
+      <h2>Stage 3: Nature's Coin</h2>
+      <p>Nature decides market demand. Neither player controls it. The coin is weighted to match these probabilities.</p>
+      <div class="prob-bar"><div class="hi" style="width:${pH}%">High ${pH}%</div><div class="lo" style="width:${pL}%">Low ${pL}%</div></div>
       <p><i>Why these probabilities:</i> ${CONFIG.probabilityReason}</p>
+      <div class="stage"><div class="coin idle" id="coin">
+        <div class="face h"><span>H</span><small>HIGH DEMAND</small></div>
+        <div class="face t"><span>L</span><small>LOW DEMAND</small></div></div></div>
+      <div class="narr" id="narr">Nature is waiting. Flip the coin to decide the size of the market.</div>
       <button class="btn" id="flipBtn">Flip Nature's Coin</button>
+      <label class="voice"><input type="checkbox" id="voiceBox"> Read the narration aloud</label>
       <div id="natureResult"></div>
     </div>`;
   document.getElementById("flipBtn").onclick = flipNature;
 }
 
-function flipNature() {
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function narrate(text, speak) {
+  const el = document.getElementById("narr"); if (!el) return;
+  el.textContent = "";
+  for (const ch of text) { el.textContent += ch; await sleep(18); }
+  if (speak && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+}
+
+async function flipNature() {
   const r = Math.random();
   state.demand = r < CONFIG.pHigh ? "High" : "Low";
+  const speak = document.getElementById("voiceBox").checked;
   document.getElementById("flipBtn").disabled = true;
+  const coin = document.getElementById("coin");
+  coin.classList.remove("idle");
+  coin.style.transition = "transform 2.6s cubic-bezier(.2,.7,.2,1)";
+  coin.style.transform = `translateY(-40px) rotateY(${state.demand === "High" ? 1800 : 1980}deg)`;
+  await narrate("Nature steps forward and tosses the coin high into the air...", speak);
+  await sleep(1700);
+  await narrate(`It lands. Random draw ${r.toFixed(3)}. Below ${CONFIG.pHigh} means High, so this is ${state.demand.toUpperCase()} demand.`, speak);
+  coin.style.transform = `translateY(0) rotateY(${state.demand === "High" ? 1800 : 1980}deg)`;
   document.getElementById("natureResult").innerHTML = `
     <div class="result-box">
-      <p>Random draw: <b>${r.toFixed(3)}</b>. Rule: below ${CONFIG.pHigh} means High, otherwise Low.</p>
-      <p>Market demand is <b>${state.demand.toUpperCase()}</b>.</p>
-      <button class="btn" id="toIncBtn">Continue to the Incumbent</button>
+      <span class="demand-tag ${state.demand}">${state.demand.toUpperCase()} DEMAND</span>
+      <p>${state.demand === "High" ? "A big market. There is room for both firms." : "A small market. Every rupee is contested."}</p>
+      <button class="btn alt" id="toIncBtn">Continue to the Incumbent</button>
     </div>`;
-  document.getElementById("toIncBtn").onclick = () => { state.stage = 4; render(); };
+  document.getElementById("toIncBtn").onclick = () => { if (window.speechSynthesis) speechSynthesis.cancel(); state.stage = 4; render(); };
 }
 
 function renderNoLaunchOutcome() {
