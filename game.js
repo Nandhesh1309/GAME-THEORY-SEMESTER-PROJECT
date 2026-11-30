@@ -3,13 +3,13 @@ const progress = document.getElementById("progress");
 const STAGES = ["Intro", "Startup", "Nature", "Incumbent", "Outcome", "Analysis"];
 const state = { stage: 1, launch: null, demand: null, response: null, mode: "solo", maxStage: 0, seriesLen: 1, series: { n: 1, k: 1, log: [], recorded: false } };
 const MODES = [
-  { id: "solo", name: "Solo", desc: "One person plays both the Startup and the Incumbent." },
-  { id: "duo", name: "Two players", desc: "Player 1 is the Startup, Player 2 is the Incumbent. Pass the device." },
-  { id: "cpu", name: "Vs computer", desc: "You are the Startup. The computer plays the rational Incumbent." }
+  { id: "solo", ico: "solo", name: "Solo", desc: "One person plays both the Startup and the Incumbent." },
+  { id: "duo", ico: "duo", name: "Two players", desc: "Player 1 is the Startup, Player 2 is the Incumbent. Pass the device." },
+  { id: "cpu", ico: "cpu", name: "Vs computer", desc: "You are the Startup. The computer plays the rational Incumbent." }
 ];
 function renderModes() {
   const box = document.getElementById("modes");
-  box.innerHTML = MODES.map(m => `<button class="mode ${state.mode === m.id ? "on" : ""}" data-m="${m.id}"><b>${m.name}</b><span>${m.desc}</span></button>`).join("");
+  box.innerHTML = MODES.map(m => `<button class="mode ${state.mode === m.id ? "on" : ""}" data-m="${m.id}" aria-pressed="${state.mode === m.id}"><span class="mi">${ICONS[m.ico]}</span><b>${m.name}</b><span>${m.desc}</span></button>`).join("");
   box.querySelectorAll(".mode").forEach(b => b.onclick = () => { state.mode = b.dataset.m; renderModes(); });
 }
 function roleNote(role) {
@@ -73,44 +73,39 @@ function render() {
   }
   if (state.stage === 5) {
     app.insertAdjacentHTML("beforeend",
-      `<div class="card"><h2>Game Tree</h2><p>Yellow = the path you played. Payoffs are (Startup, Incumbent) in ${CONFIG.unit}.</p><div class="tree-wrap">${treeSVG()}</div></div>`);
+      `<div class="card"><div class="stagehead"><h2>Game tree</h2></div><p>Yellow = the path you played. Payoffs are (Startup, Incumbent) in ${CONFIG.unit}.</p><div class="tree-wrap">${treeSVG()}</div></div>`);
     app.insertAdjacentHTML("beforeend", euCard());
     app.insertAdjacentHTML("beforeend",
-      `<div class="card"><button class="btn" id="analysisBtn">See Analysis: Your Choices vs SPNE</button></div>`);
+      `<div class="card"><button class="btn" id="analysisBtn">See analysis: your choices vs SPNE</button></div>`);
     document.getElementById("analysisBtn").onclick = () => { state.stage = 6; render(); window.scrollTo(0, 0); };
   }
 }
 function renderIntro() {
   const pH = (CONFIG.pHigh * 100).toFixed(0);
   const pL = (CONFIG.pLow * 100).toFixed(0);
-  const rocket = `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <path d="M40 6 C55 17 57 38 51 54 H29 C23 38 25 17 40 6Z" fill="#f6eed9"/>
-    <circle cx="40" cy="30" r="7" fill="#1f8a70"/>
-    <path d="M30 44 L16 62 L30 58Z" fill="#c8962e"/><path d="M50 44 L64 62 L50 58Z" fill="#c8962e"/>
-    <path d="M33 56 H47 L40 76Z" fill="#ffcc4d"/></svg>`;
-  const tower = `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect x="39" y="4" width="2.5" height="14" fill="#f6eed9"/><path d="M41.5 4 L56 9 L41.5 14Z" fill="#ffcc4d"/>
-    <rect x="22" y="18" width="36" height="58" fill="#f6eed9"/><rect x="14" y="62" width="52" height="14" fill="#e6dcc0"/>
-    <g fill="#b8402f"><rect x="28" y="25" width="8" height="9"/><rect x="44" y="25" width="8" height="9"/>
-    <rect x="28" y="40" width="8" height="9"/><rect x="44" y="40" width="8" height="9"/>
-    <rect x="34" y="66" width="12" height="10"/></g></svg>`;
   app.innerHTML = `
     <section class="hero">
       <p class="kicker">A GAME THEORY STRATEGY GAME</p>
       <h1>Startup Entry</h1>
       <p class="sub">Launch into a market ruled by a giant. Nature rolls the dice. One move can make you or break you.</p>
       <div class="versus">
-        <div class="fighter"><div class="ico">${rocket}</div><h3>Startup</h3><p>You. Decides whether to launch.</p></div>
+        <div class="fighter"><div class="ico">${ICONS.rocket}</div><h3>Startup</h3><p>You. Decides whether to launch.</p></div>
         <div class="vs">VS</div>
-        <div class="fighter inc"><div class="ico">${tower}</div><h3>Incumbent</h3><p>The giant. Reacts after seeing demand.</p></div>
+        <div class="fighter inc"><div class="ico">${ICONS.tower}</div><h3>Incumbent</h3><p>The giant. Reacts after seeing demand.</p></div>
       </div>
+      <p class="section-label">Choose how you want to play</p>
       <div class="modes" id="modes"></div>
       <div class="actions">
-        <button class="btn big" id="startBtn">PLAY</button>
-               <button class="btn big" id="rulesBtn">HOW TO PLAY</button>
-        <button class="btn big alt" id="labBtn">OPEN THE LAB</button>
+        <button class="btn big" id="startBtn">Play now</button>
+        <button class="btn big ghost" id="rulesBtn">How to play</button>
+        <button class="btn big alt" id="labBtn">Open the Lab</button>
       </div>
-      <p class="meta">1 DECISION · 1 ROLL OF CHANCE · 5 POSSIBLE OUTCOMES</p>
+      <div class="chips">
+        <span class="chip"><b>1</b> decision</span>
+        <span class="chip"><b>1</b> roll of chance</span>
+        <span class="chip"><b>5</b> possible outcomes</span>
+        <span class="chip"><b>${pH}%</b> chance of high demand</span>
+      </div>
       <div id="rules" hidden>
         <div class="card">
           <h2>The Business Situation</h2>
@@ -119,12 +114,11 @@ function renderIntro() {
         <div class="card">
           <h2>Objective and Rules</h2>
           <p>Maximise your payoff, measured in <b>${CONFIG.unit}</b>. You play the startup. Nature and the incumbent respond after your choice.</p>
-          <h3>How the game works</h3>
-          <ul>
-            <li><b>Step 1:</b> You choose <i>Launch</i> or <i>Do Not Launch</i>.</li>
-            <li><b>Step 2:</b> If you launch, Nature decides market demand: <b>High (${pH}%)</b> or <b>Low (${pL}%)</b>.</li>
-            <li><b>Step 3:</b> The incumbent chooses <i>Start a Price War</i> or <i>Accommodate</i>.</li>
-            <li><b>Step 4:</b> Both players receive their payoffs.</li>
+          <ul class="how">
+            <li><span class="n">1</span><b>You choose</b><br>Launch or Do Not Launch.</li>
+            <li><span class="n">2</span><b>Nature decides</b><br>If you launch, demand is <b>High (${pH}%)</b> or <b>Low (${pL}%)</b>.</li>
+            <li><span class="n">3</span><b>Incumbent reacts</b><br>Start a Price War or Accommodate.</li>
+            <li><span class="n">4</span><b>Payoffs</b><br>Both players receive their payoffs.</li>
           </ul>
         </div>
       </div>
@@ -135,24 +129,23 @@ function renderIntro() {
   document.getElementById("rulesBtn").onclick = () => {
     const box = document.getElementById("rules");
     box.hidden = !box.hidden;
-    document.getElementById("rulesBtn").textContent = box.hidden ? "HOW TO PLAY" : "HIDE RULES";  };
+    document.getElementById("rulesBtn").textContent = box.hidden ? "How to play" : "Hide rules"; };
 }
 
+function stageHead(n, title, cls = "") {
+  return `<div class="stagehead"><span class="badge ${cls}">STAGE ${n}</span><h2>${title}</h2></div>${seriesOn() && n === 2 ? `<p class="meta">Market ${state.series.k} of ${state.series.n}</p>` : ""}`;
+}
 function renderStartup() {
   const p = CONFIG.payoffs.noLaunch;
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 2: Your Decision</h2>
-      ${seriesOn() ? `<p class="meta">MARKET ${state.series.k} OF ${state.series.n}</p>` : ""}
-      ${roleNote("startup")}<p>Should the Startup launch the product?</p>
-      <ul>
-        <li><b>Launch:</b> You enter the market. Nature then decides demand, and the incumbent reacts.</li>
-        <li><b>Do Not Launch:</b> You stay out. The game ends now with a certain payoff of
-        <b>${p.startup}</b> for you and <b>${p.incumbent}</b> for the incumbent (${CONFIG.unit}).</li>
-      </ul>
-      <div class="choices">
-        <button class="btn" id="launchBtn">Launch Product</button>
-        <button class="btn alt" id="noLaunchBtn">Do Not Launch</button>
+      ${stageHead(2, "Your decision", "s")}
+      ${roleNote("startup")}<p>Should the Startup launch the product? Pick a path.</p>
+      <div class="decide">
+        <button class="dcard" id="launchBtn"><span class="dico">${ICONS.rocket}</span><b>Launch Product</b>
+          <span class="d">Enter the market. Nature then decides demand, and the incumbent reacts.</span><em>High risk, high reward</em></button>
+        <button class="dcard gold" id="noLaunchBtn"><span class="dico">${ICONS.stay}</span><b>Do Not Launch</b>
+          <span class="d">Stay out. The game ends now with a certain payoff of <b>${p.startup}</b> for you and <b>${p.incumbent}</b> for the incumbent (${CONFIG.unit}).</span><em>Play it safe</em></button>
       </div>
     </div>`;
   document.getElementById("launchBtn").onclick = () => { state.launch = true; state.stage = 3; render(); };
@@ -164,7 +157,7 @@ function renderNature() {
   const pL = (CONFIG.pLow * 100).toFixed(0);
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 3: Nature's Coin</h2>
+      ${stageHead(3, "Nature's coin", "n")}
       <p>Nature decides market demand. Neither player controls it. The coin is weighted to match these probabilities.</p>
       <div class="prob-bar"><div class="hi" style="width:${pH}%">High ${pH}%</div><div class="lo" style="width:${pL}%">Low ${pL}%</div></div>
       <p><i>Why these probabilities:</i> ${CONFIG.probabilityReason}</p>
@@ -211,6 +204,7 @@ async function flipNature() {
   const r = Math.random();
   state.demand = r < CONFIG.pHigh ? "High" : "Low";
   const speak = document.getElementById("voiceBox").checked;
+  SFX.flip();
   document.getElementById("flipBtn").disabled = true;
   const coin = document.getElementById("coin");
   coin.classList.remove("idle");
@@ -237,14 +231,16 @@ async function flipNature() {
 function renderNoLaunchOutcome() {
   recordRound();
   const p = CONFIG.payoffs.noLaunch;
+  const v = verdictFor(p.startup);
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 5: Final Outcome</h2>
+      ${stageHead(5, "Final outcome")}
+      ${verdictHTML(v)}
       <p>You chose <b>Do Not Launch</b>. The game ends with no market entry.</p>
-      <div class="pay"><span>Startup: <b>${p.startup}</b></span><span>Incumbent: <b>${p.incumbent}</b></span><span>Unit: ${CONFIG.unit}</span></div>
+      <div class="pay"><span class="s">Startup<b data-count="${p.startup}">${p.startup}</b></span><span class="i">Incumbent<b data-count="${p.incumbent}">${p.incumbent}</b></span><span class="u">Unit: ${CONFIG.unit}</span></div>
       ${againBtnHTML()}
     </div>`;
-  bindAgain();
+  bindAgain(); countUps(app); playVerdictFx(v);
 }
 
 function renderIncumbent() {
@@ -252,14 +248,14 @@ function renderIncumbent() {
   const best = bestResponse(state.demand.toLowerCase()) === "War" ? "Price War" : "Accommodate";
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 4: Incumbent's Decision</h2>
+      ${stageHead(4, "Incumbent's decision", "i")}
       ${cpu ? `<div class="role inc">The computer plays the Incumbent, using the rational best response.</div>` : roleNote("inc")}
       <p>The startup has launched. The incumbent observes market demand:</p>
       <span class="demand-tag ${state.demand}">${state.demand.toUpperCase()} DEMAND</span>
       ${cpu ? `<p id="cpuMsg">The computer is choosing its response...</p>` : `<p>Now choose the incumbent's response.</p>
-      <div class="choices">
-        <button class="btn alt" id="warBtn">Start Price War</button>
-        <button class="btn" id="accBtn">Accommodate</button>
+      <div class="decide">
+        <button class="dcard inc" id="warBtn"><span class="dico">${ICONS.war}</span><b>Start Price War</b><span class="d">Slash prices and fight the newcomer for every customer.</span><em>Fight</em></button>
+        <button class="dcard" id="accBtn"><span class="dico">${ICONS.peace}</span><b>Accommodate</b><span class="d">Share the market and let the startup in.</span><em>Coexist</em></button>
       </div>`}
     </div>`;
   if (cpu) {
@@ -279,10 +275,12 @@ function renderOutcome() {
   recordRound();
   const key = outcomeKey();
   const p = CONFIG.payoffs[key];
+  const v = verdictFor(p.startup);
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 5: Final Outcome</h2>
-      <div class="pay"><span>Startup: <b>${p.startup}</b></span><span>Incumbent: <b>${p.incumbent}</b></span><span>Unit: ${CONFIG.unit}</span></div>
+      ${stageHead(5, "Final outcome")}
+      ${verdictHTML(v)}
+      <div class="pay"><span class="s">Startup<b data-count="${p.startup}">${p.startup}</b></span><span class="i">Incumbent<b data-count="${p.incumbent}">${p.incumbent}</b></span><span class="u">Unit: ${CONFIG.unit}</span></div>
       <table class="summary">
         <tr><td>Startup's decision</td><td>Launch Product</td></tr>
         <tr><td>Market demand (Nature)</td><td>${state.demand}</td></tr>
@@ -294,7 +292,7 @@ function renderOutcome() {
       </div>
       ${againBtnHTML()}
     </div>`;
-  bindAgain();
+  bindAgain(); countUps(app); playVerdictFx(v, key === "highAccommodate");
 }
 
 function treeSVG() {
@@ -451,7 +449,7 @@ function renderAnalysis() {
 
   app.innerHTML = `
     <div class="card">
-      <h2>Stage 6: Game Theory Analysis</h2>
+      <div class="stagehead"><span class="badge">STAGE 6</span><h2>Game theory analysis</h2></div>
       <p>Your outcome: <b>${key}</b> → Startup <b>${p.startup}</b>, Incumbent <b>${p.incumbent}</b> (${CONFIG.unit})</p>
       <table class="cmp">
         <tr><th>Decision</th><th>Your choice</th><th>SPNE choice</th><th>Result</th></tr>
@@ -469,7 +467,7 @@ function renderAnalysis() {
       </div>
       <h3>Non-credible threat (pruned by backward induction)</h3>
       <p>The incumbent could threaten a price war under High demand to scare the startup out. But when High demand actually occurs, Price War pays it <b>${P.highWar.incumbent}</b> against <b>${P.highAccommodate.incumbent}</b> for Accommodate, so it would not carry out the threat. The threat is not credible and is pruned from the tree. Under Low demand, Price War pays <b>${P.lowWar.incumbent}</b> against <b>${P.lowAccommodate.incumbent}</b>, so that threat is credible.</p>
-      <button class="btn" id="restartBtn">Restart Game</button>
+      <button class="btn" id="restartBtn">Restart game</button>
       <button class="btn alt" id="labBtn2">Open the Lab</button>
     </div>`;
   document.getElementById("restartBtn").onclick = resetGame;
@@ -492,10 +490,10 @@ function seriesTotals() {
 }
 function seriesBoard() {
   const s = state.series, t = seriesTotals();
-  return `<div class="pay"><span>Market: <b>${s.k}/${s.n}</b></span><span>Startup total: <b>${t.s}</b></span><span>Incumbent total: <b>${t.i}</b></span></div>`;
+  return `<div class="pay"><span>Market<b>${s.k}/${s.n}</b></span><span class="s">Startup total<b>${t.s}</b></span><span class="i">Incumbent total<b>${t.i}</b></span></div>`;
 }
 function againBtnHTML() {
-  if (!seriesOn()) return `<button class="btn" id="againBtn">Play Again</button>`;
+  if (!seriesOn()) return `<button class="btn" id="againBtn">Play again</button>`;
   const s = state.series;
   return seriesBoard() + `<button class="btn" id="againBtn">${s.k < s.n ? `Next market (${s.k + 1} of ${s.n})` : "See series summary"}</button>`;
 }
@@ -528,32 +526,32 @@ function renderSeriesSummary() {
   const eu = p * P["high" + bestResponse("high")].startup + (1 - p) * P["low" + bestResponse("low")].startup;
   const exp = t.launches * eu + (s.n - t.launches) * P.noLaunch.startup;
   app.innerHTML = `<div class="card">
-    <h2>Series Summary</h2>
-    <div class="pay"><span>Startup total: <b>${t.s}</b></span><span>Incumbent total: <b>${t.i}</b></span><span>Unit: ${CONFIG.unit}</span></div>
+    <div class="stagehead"><h2>Series summary</h2></div>
+    <div class="pay"><span class="s">Startup total<b>${t.s}</b></span><span class="i">Incumbent total<b>${t.i}</b></span><span class="u">Unit: ${CONFIG.unit}</span></div>
     <table class="cmp"><tr><th>#</th><th>Startup</th><th>Demand</th><th>Incumbent</th><th>Payoff (S, I)</th></tr>
     ${s.log.map((x, k) => `<tr><td>${k + 1}</td><td>${x.launch ? "Launch" : "Stay out"}</td><td>${x.demand}</td><td>${x.resp}</td><td>(${x.s}, ${x.i})</td></tr>`).join("")}</table>
     <div class="result-box">
       <p>Each market was a fresh, independent copy of the same game, so the equilibrium in each one is unchanged. Your Startup total was <b>${t.s}</b>. For the choices you made, the expected total was <b>${f(exp)}</b> (${t.launches} launch${t.launches === 1 ? "" : "es"} × ${f(eu)}, plus 0 for each time you stayed out). The gap is luck from Nature's draws, not the quality of your decisions.</p>
       <p>Launching in all ${s.n} markets has the highest expected total, <b>${f(s.n * eu)}</b>, but the chance of finishing with a net loss would still be <b>${f(seriesLossChance(s.n) * 100)}%</b>. A risk-neutral expected-utility model does not price in that risk.</p>
     </div>
-    <button class="btn" id="seriesAgain">Play Again</button>
+    <button class="btn" id="seriesAgain">Play again</button>
     <button class="btn alt" id="seriesLab">Open the Lab</button></div>`;
   document.getElementById("seriesAgain").onclick = resetGame;
   document.getElementById("seriesLab").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
 }
 function renderSeriesSetup() {
   const opts = [
-    { n: 1, name: "One market", desc: "A single play of the game." },
-    { n: 3, name: "Series of 3", desc: "Three independent markets. Your scores add up." },
-    { n: 5, name: "Series of 5", desc: "Five independent markets. Your scores add up." }
+    { n: 1, ico: "one", name: "One market", desc: "A single play of the game." },
+    { n: 3, ico: "three", name: "Series of 3", desc: "Three independent markets. Your scores add up." },
+    { n: 5, ico: "five", name: "Series of 5", desc: "Five independent markets. Your scores add up." }
   ];
   const modeName = MODES.find(m => m.id === state.mode).name;
   app.innerHTML = `<div class="card">
-    <h2>How many markets do you want to play?</h2>
-    <p class="meta">MODE: ${modeName.toUpperCase()}</p>
+    <div class="stagehead"><h2>How many markets do you want to play?</h2></div>
+    <p class="meta">Mode: ${modeName}</p>
     <p>In a series, every market is a fresh, independent copy of the same game, and your payoffs add up. The equilibrium in each market does not change.</p>
-    <div class="modes" id="lens">${opts.map(o => `<button class="mode" data-n="${o.n}"><b>${o.name}</b><span>${o.desc}</span></button>`).join("")}</div>
-    <button class="btn alt" id="setupBack">Back</button></div>`;
+    <div class="modes" id="lens">${opts.map(o => `<button class="mode" data-n="${o.n}"><span class="mi">${ICONS[o.ico]}</span><b>${o.name}</b><span>${o.desc}</span></button>`).join("")}</div>
+    <button class="btn ghost" id="setupBack">Back</button></div>`;
   app.querySelectorAll("#lens .mode").forEach(b => b.onclick = () => {
     state.seriesLen = +b.dataset.n;
     state.series = { n: state.seriesLen, k: 1, log: [], recorded: false };
