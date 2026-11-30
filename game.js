@@ -1,0 +1,372 @@
+const app = document.getElementById("app");
+const progress = document.getElementById("progress");
+const STAGES = ["Intro", "Startup", "Nature", "Incumbent", "Outcome", "Analysis"];
+const state = { stage: 1, launch: null, demand: null, response: null };
+
+function renderProgress() {
+  progress.innerHTML = STAGES.map((name, i) => {
+    const n = i + 1;
+    const cls = n === state.stage ? "active" : n < state.stage ? "done" : "";
+    return `<span class="step ${cls}">${n}. ${name}</span>`;
+  }).join(""); 
+}
+
+function render() {
+  renderProgress();
+    document.body.classList.toggle("home", state.stage === 1);
+  if (state.stage === 1) renderIntro();
+  else if (state.stage === 2) renderStartup();
+  else if (state.stage === 3) renderNature();
+  else if (state.stage === 4) renderIncumbent();
+  else if (state.stage === 5 && state.launch === false) renderNoLaunchOutcome();
+  else if (state.stage === 5) renderOutcome();
+  else if (state.stage === 6) renderAnalysis();
+  if (state.stage === 5) {
+    app.insertAdjacentHTML("beforeend",
+      `<div class="card"><h2>Game Tree</h2><p>Yellow = the path you played. Payoffs are (Startup, Incumbent) in ${CONFIG.unit}.</p><div class="tree-wrap">${treeSVG()}</div></div>`);
+    app.insertAdjacentHTML("beforeend", euCard());
+    app.insertAdjacentHTML("beforeend",
+      `<div class="card"><button class="btn" id="analysisBtn">See Analysis: Your Choices vs SPNE</button></div>`);
+    document.getElementById("analysisBtn").onclick = () => { state.stage = 6; render(); window.scrollTo(0, 0); };
+  }
+}
+function renderIntro() {
+  const pH = (CONFIG.pHigh * 100).toFixed(0);
+  const pL = (CONFIG.pLow * 100).toFixed(0);
+  const rocket = `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+    <path d="M40 6 C55 17 57 38 51 54 H29 C23 38 25 17 40 6Z" fill="#f6eed9"/>
+    <circle cx="40" cy="30" r="7" fill="#1f8a70"/>
+    <path d="M30 44 L16 62 L30 58Z" fill="#c8962e"/><path d="M50 44 L64 62 L50 58Z" fill="#c8962e"/>
+    <path d="M33 56 H47 L40 76Z" fill="#ffcc4d"/></svg>`;
+  const tower = `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+    <rect x="39" y="4" width="2.5" height="14" fill="#f6eed9"/><path d="M41.5 4 L56 9 L41.5 14Z" fill="#ffcc4d"/>
+    <rect x="22" y="18" width="36" height="58" fill="#f6eed9"/><rect x="14" y="62" width="52" height="14" fill="#e6dcc0"/>
+    <g fill="#b8402f"><rect x="28" y="25" width="8" height="9"/><rect x="44" y="25" width="8" height="9"/>
+    <rect x="28" y="40" width="8" height="9"/><rect x="44" y="40" width="8" height="9"/>
+    <rect x="34" y="66" width="12" height="10"/></g></svg>`;
+  app.innerHTML = `
+    <section class="hero">
+      <p class="kicker">A GAME THEORY STRATEGY GAME</p>
+      <h1>Startup Entry</h1>
+      <p class="sub">Launch into a market ruled by a giant. Nature rolls the dice. One move can make you or break you.</p>
+      <div class="versus">
+        <div class="fighter"><div class="ico">${rocket}</div><h3>Startup</h3><p>You. Decides whether to launch.</p></div>
+        <div class="vs">VS</div>
+        <div class="fighter inc"><div class="ico">${tower}</div><h3>Incumbent</h3><p>The giant. Reacts after seeing demand.</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn big" id="startBtn">PLAY</button>
+               <button class="btn big" id="rulesBtn">HOW TO PLAY</button>
+      </div>
+      <p class="meta">1 DECISION · 1 ROLL OF CHANCE · 5 POSSIBLE OUTCOMES</p>
+      <div id="rules" hidden>
+        <div class="card">
+          <h2>The Business Situation</h2>
+          <p>A new <b>Startup</b> wants to enter a market controlled by a large <b>Incumbent</b>. The startup must decide whether the risk is worth it, because nobody knows in advance how big the market really is.</p>
+        </div>
+        <div class="card">
+          <h2>Objective and Rules</h2>
+          <p>Maximise your payoff, measured in <b>${CONFIG.unit}</b>. You play the startup. Nature and the incumbent respond after your choice.</p>
+          <h3>How the game works</h3>
+          <ul>
+            <li><b>Step 1:</b> You choose <i>Launch</i> or <i>Do Not Launch</i>.</li>
+            <li><b>Step 2:</b> If you launch, Nature decides market demand: <b>High (${pH}%)</b> or <b>Low (${pL}%)</b>.</li>
+            <li><b>Step 3:</b> The incumbent chooses <i>Start a Price War</i> or <i>Accommodate</i>.</li>
+            <li><b>Step 4:</b> Both players receive their payoffs.</li>
+          </ul>
+        </div>
+      </div>
+    </section>`;
+  document.getElementById("startBtn").onclick = () => { state.stage = 2; render(); window.scrollTo(0, 0); };
+  document.getElementById("rulesBtn").onclick = () => {
+    const box = document.getElementById("rules");
+    box.hidden = !box.hidden;
+    document.getElementById("rulesBtn").textContent = box.hidden ? "HOW TO PLAY" : "HIDE RULES";  };
+}
+
+function renderStartup() {
+  const p = CONFIG.payoffs.noLaunch;
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stage 2: Your Decision</h2>
+      <p>You are the Startup. Should you launch your product?</p>
+      <ul>
+        <li><b>Launch:</b> You enter the market. Nature then decides demand, and the incumbent reacts.</li>
+        <li><b>Do Not Launch:</b> You stay out. The game ends now with a certain payoff of
+        <b>${p.startup}</b> for you and <b>${p.incumbent}</b> for the incumbent (${CONFIG.unit}).</li>
+      </ul>
+      <div class="choices">
+        <button class="btn" id="launchBtn">Launch Product</button>
+        <button class="btn alt" id="noLaunchBtn">Do Not Launch</button>
+      </div>
+    </div>`;
+  document.getElementById("launchBtn").onclick = () => { state.launch = true; state.stage = 3; render(); };
+  document.getElementById("noLaunchBtn").onclick = () => { state.launch = false; state.stage = 5; render(); };
+}
+
+function renderNature() {
+  const pH = (CONFIG.pHigh * 100).toFixed(0);
+  const pL = (CONFIG.pLow * 100).toFixed(0);
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stage 3: Nature's Chance Event</h2>
+      <p>Nature decides market demand. Neither player controls it. The probabilities are fixed and shown below.</p>
+      <div class="prob-bar">
+        <div class="hi" style="width:${pH}%">High ${pH}%</div>
+        <div class="lo" style="width:${pL}%">Low ${pL}%</div>
+      </div>
+      <p><i>Why these probabilities:</i> ${CONFIG.probabilityReason}</p>
+      <button class="btn" id="flipBtn">Flip Nature's Coin</button>
+      <div id="natureResult"></div>
+    </div>`;
+  document.getElementById("flipBtn").onclick = flipNature;
+}
+
+function flipNature() {
+  const r = Math.random();
+  state.demand = r < CONFIG.pHigh ? "High" : "Low";
+  document.getElementById("flipBtn").disabled = true;
+  document.getElementById("natureResult").innerHTML = `
+    <div class="result-box">
+      <p>Random draw: <b>${r.toFixed(3)}</b>. Rule: below ${CONFIG.pHigh} means High, otherwise Low.</p>
+      <p>Market demand is <b>${state.demand.toUpperCase()}</b>.</p>
+      <button class="btn" id="toIncBtn">Continue to the Incumbent</button>
+    </div>`;
+  document.getElementById("toIncBtn").onclick = () => { state.stage = 4; render(); };
+}
+
+function renderNoLaunchOutcome() {
+  const p = CONFIG.payoffs.noLaunch;
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stage 5: Final Outcome</h2>
+      <p>You chose <b>Do Not Launch</b>. The game ends with no market entry.</p>
+      <div class="pay"><span>Startup: <b>${p.startup}</b></span><span>Incumbent: <b>${p.incumbent}</b></span><span>Unit: ${CONFIG.unit}</span></div>
+      <button class="btn" id="againBtn">Play Again</button>
+    </div>`;
+  document.getElementById("againBtn").onclick = () => {
+    state.stage = 1; state.launch = null; state.demand = null; state.response = null; render();
+  };
+}
+
+function renderIncumbent() {
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stage 4: Incumbent's Decision</h2>
+      <p>The startup has launched. The incumbent observes market demand:</p>
+      <span class="demand-tag ${state.demand}">${state.demand.toUpperCase()} DEMAND</span>
+      <p>Now choose the incumbent's response.</p>
+      <div class="choices">
+        <button class="btn alt" id="warBtn">Start Price War</button>
+        <button class="btn" id="accBtn">Accommodate</button>
+      </div>
+    </div>`;
+  document.getElementById("warBtn").onclick = () => { state.response = "Price War"; state.stage = 5; render(); };
+  document.getElementById("accBtn").onclick = () => { state.response = "Accommodate"; state.stage = 5; render(); };
+}
+
+function outcomeKey() {
+  return (state.demand === "High" ? "high" : "low") + (state.response === "Price War" ? "War" : "Accommodate");
+}
+
+function renderOutcome() {
+  const key = outcomeKey();
+  const p = CONFIG.payoffs[key];
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stage 5: Final Outcome</h2>
+      <div class="pay"><span>Startup: <b>${p.startup}</b></span><span>Incumbent: <b>${p.incumbent}</b></span><span>Unit: ${CONFIG.unit}</span></div>
+      <table class="summary">
+        <tr><td>Startup's decision</td><td>Launch Product</td></tr>
+        <tr><td>Market demand (Nature)</td><td>${state.demand}</td></tr>
+        <tr><td>Incumbent's decision</td><td>${state.response}</td></tr>
+        <tr><td>Terminal outcome</td><td>Launch, ${state.demand}, ${state.response}</td></tr>
+      </table>
+      <div class="result-box">
+        <p>${state.demand} demand and the incumbent chose to ${state.response === "Price War" ? "fight with a price war" : "accommodate the entrant"}, so the startup earns <b>${p.startup}</b> and the incumbent earns <b>${p.incumbent}</b> (${CONFIG.unit}).</p>
+      </div>
+      <button class="btn" id="againBtn">Play Again</button>
+    </div>`;
+  document.getElementById("againBtn").onclick = () => {
+    state.stage = 1; state.launch = null; state.demand = null; state.response = null; render();
+  };
+}
+
+function treeSVG() {
+  const P = CONFIG.payoffs;
+  const path = new Set();
+  let finalKey = null;
+  if (state.launch === false) { path.add("noLaunch"); finalKey = "noLaunch"; }
+  else if (state.launch === true) {
+    path.add("launch");
+    if (state.demand) path.add("dem" + state.demand);
+    if (state.demand && state.response) { finalKey = outcomeKey(); path.add(finalKey); }
+  }
+  const pH = CONFIG.pHigh, pL = CONFIG.pLow;
+  const f = x => Number(x.toFixed(2));
+  const rH = bestResponse("high"), rL = bestResponse("low");
+  const sH = P["high" + rH], sL = P["low" + rL];
+  const natS = f(pH * sH.startup + pL * sL.startup);
+  const natI = f(pH * sH.incumbent + pL * sL.incumbent);
+
+  const cut = new Set([
+    "high" + (rH === "War" ? "Accommodate" : "War"),
+    "low" + (rL === "War" ? "Accommodate" : "War")
+  ]);
+  const cutPos = { highWar: [625, 40], highAccommodate: [625, 152], lowWar: [625, 240], lowAccommodate: [625, 352] };
+
+  const on = id => path.has(id) ? "on" : "";
+  const edge = (id, x1, y1, x2, y2, label, lx, ly) =>
+    `<line class="edge ${on(id)} ${cut.has(id) ? "cut" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` +
+    `<text class="lbl" x="${lx}" y="${ly}" text-anchor="middle">${label}</text>`;
+  const term = (key, y) =>
+    `<text class="term ${finalKey === key ? "on" : ""}" x="728" y="${y + 5}">(${P[key].startup}, ${P[key].incumbent})</text>`;
+  const nv = (x, y, t) => `<text class="nv" x="${x}" y="${y}" text-anchor="middle">${t}</text>`;
+  const nodeVals =
+    nv(520, 132, `(${sH.startup}, ${sH.incumbent})`) +
+    nv(520, 332, `(${sL.startup}, ${sL.incumbent})`) +
+    nv(300, 240, `Nature: (${natS}, ${natI})`) +
+    nv(80, 298, `Launch ${natS} vs ${P.noLaunch.startup}`);
+  const pruneText = [...cut].map(id =>
+    `<text class="cut-lbl" x="${cutPos[id][0]}" y="${cutPos[id][1]}" text-anchor="middle">${id.endsWith("War") ? "pruned: non-credible threat" : "pruned: not optimal"}</text>`
+  ).join("");
+
+  return `<svg viewBox="0 0 900 480" xmlns="http://www.w3.org/2000/svg">
+    ${edge("launch", 80, 240, 300, 200, "Launch", 175, 205)}
+    ${edge("noLaunch", 80, 240, 720, 440, "Do Not Launch", 300, 365)}
+    ${edge("demHigh", 300, 200, 520, 100, `High (p=${pH})`, 385, 130)}
+    ${edge("demLow", 300, 200, 520, 300, `Low (p=${pL})`, 385, 275)}
+    ${edge("highWar", 520, 100, 720, 55, "Price War", 625, 62)}
+    ${edge("highAccommodate", 520, 100, 720, 135, "Accommodate", 625, 128)}
+    ${edge("lowWar", 520, 300, 720, 255, "Price War", 625, 262)}
+    ${edge("lowAccommodate", 520, 300, 720, 335, "Accommodate", 625, 328)}
+    <circle cx="80" cy="240" r="16" fill="#38bdf8"/>
+    <text class="nlbl" x="80" y="278" text-anchor="middle">Startup</text>
+    <rect x="285" y="185" width="30" height="30" fill="#a78bfa"/>
+    <text class="nlbl" x="300" y="170" text-anchor="middle">Nature</text>
+    <circle cx="520" cy="100" r="16" fill="#f87171"/>
+    <text class="nlbl" x="520" y="75" text-anchor="middle">Incumbent</text>
+    <circle cx="520" cy="300" r="16" fill="#f87171"/>
+    <text class="nlbl" x="520" y="275" text-anchor="middle">Incumbent</text>
+    ${term("highWar", 55)}${term("highAccommodate", 135)}${term("lowWar", 255)}${term("lowAccommodate", 335)}${term("noLaunch", 440)}${nodeVals}${pruneText}
+  </svg>`;
+}
+
+function bestResponse(d) {
+  const P = CONFIG.payoffs;
+  const war = P[d + "War"].incumbent, acc = P[d + "Accommodate"].incumbent;
+  return war > acc ? "War" : "Accommodate";
+}
+
+function euCard() {
+  const P = CONFIG.payoffs, pH = CONFIG.pHigh, pL = CONFIG.pLow;
+  const rH = bestResponse("high"), rL = bestResponse("low");
+  const sH = P["high" + rH], sL = P["low" + rL];
+  const nameH = rH === "War" ? "Price War" : "Accommodate";
+  const nameL = rL === "War" ? "Price War" : "Accommodate";
+  const euLaunch = pH * sH.startup + pL * sL.startup;
+  const euNo = P.noLaunch.startup;
+  const incEU = pH * sH.incumbent + pL * sL.incumbent;
+  const f = x => Number(x.toFixed(2));
+  const choice = euLaunch > euNo ? "Launch" : euLaunch < euNo ? "Do Not Launch" : "Indifferent";
+  return `<div class="card">
+    <h2>Expected Utility (Backward Induction)</h2>
+    <div class="eu">
+      <div class="hd">Step 1: Incumbent's best response (compare incumbent payoffs)</div>
+      High demand: War = ${P.highWar.incumbent}, Accommodate = ${P.highAccommodate.incumbent} → <b>${nameH}</b><br>
+      Low demand: War = ${P.lowWar.incumbent}, Accommodate = ${P.lowAccommodate.incumbent} → <b>${nameL}</b>
+      <div class="hd">Step 2: Startup's expected utility of Launch</div>
+      EU(Launch) = ${pH} × ${sH.startup} + ${pL} × ${sL.startup} = <b>${f(euLaunch)}</b>
+      <div class="hd">Step 3: Compare with Do Not Launch</div>
+      EU(Do Not Launch) = <b>${euNo}</b><br>
+      ${f(euLaunch)} vs ${euNo} → Startup should <b>${choice}</b>
+      <div class="hd">Step 4: Incumbent's expected payoff under SPNE</div>
+      ${pH} × ${sH.incumbent} + ${pL} × ${sL.incumbent} = <b>${f(incEU)}</b>
+      <div class="hd">SPNE</div>
+      (${choice}; if High → ${nameH}; if Low → ${nameL})
+    </div></div>`;
+}
+
+function pathKey() {
+  return state.launch === false ? "noLaunch" : outcomeKey();
+}
+
+function resetGame() {
+  state.stage = 1; state.launch = null; state.demand = null; state.response = null;
+  render(); window.scrollTo(0, 0);
+}
+
+function paretoText(P, pH, pL, rH, rL, euLaunch) {
+  const f = x => Number(x.toFixed(2));
+  const incEU = f(pH * P["high" + rH].incumbent + pL * P["low" + rL].incumbent);
+  const best = P.highAccommodate.startup + P.highAccommodate.incumbent;
+  const eq = `<p><b>Equilibrium (SPNE) expected payoffs:</b> (${f(euLaunch)}, ${incEU}). The actual payoff depends on Nature's draw.</p>`;
+  const eff = `<p><b>Efficient outcome:</b> High demand with Accommodate gives (${P.highAccommodate.startup}, ${P.highAccommodate.incumbent}), the highest joint payoff of <b>${best}</b>.</p>`;
+
+  if (state.launch === false) {
+    const j = P.noLaunch.startup + P.noLaunch.incumbent;
+    return eff + eq + `<p><b>Your outcome:</b> Do Not Launch gives (${P.noLaunch.startup}, ${P.noLaunch.incumbent}), a joint payoff of ${j}, which is below ${best}. Staying out wastes the gains from entry, so it is not Pareto efficient.</p>`;
+  }
+  if (state.demand === "High") {
+    const p = P.highAccommodate;
+    return eff + eq + `<p><b>Your demand: High.</b> In the SPNE the incumbent accommodates, reaching the efficient outcome (${p.startup}, ${p.incumbent}). ${state.response === "Accommodate"
+      ? "You reached it."
+      : `You played Price War instead, giving (${P.highWar.startup}, ${P.highWar.incumbent}), a joint payoff of ${P.highWar.startup + P.highWar.incumbent}, which is below ${best}.`}</p>`;
+  }
+  const w = P.lowWar, a = P.lowAccommodate;
+  return eff + eq + `<p><b>Your demand: Low.</b> In the SPNE the incumbent fights, giving (${w.startup}, ${w.incumbent}), a joint payoff of ${w.startup + w.incumbent}, far below ${best}. ${state.response === "Price War"
+    ? "You reached this SPNE outcome, so the equilibrium here is not Pareto efficient."
+    : `You played Accommodate instead, giving (${a.startup}, ${a.incumbent}), a joint payoff of ${a.startup + a.incumbent}, which is higher than the war, but the incumbent would not choose it.`}</p>`;
+}
+
+function renderAnalysis() {
+  const P = CONFIG.payoffs, pH = CONFIG.pHigh, pL = CONFIG.pLow;
+  const key = pathKey();
+  const rH = bestResponse("high"), rL = bestResponse("low");
+  const euLaunch = pH * P["high" + rH].startup + pL * P["low" + rL].startup;
+  const spneStart = euLaunch > P.noLaunch.startup ? "Launch" : "Do Not Launch";
+  const userStart = state.launch ? "Launch" : "Do Not Launch";
+  const mark = ok => ok ? `<span class="ok">Matches SPNE</span>` : `<span class="no">Deviates from SPNE</span>`;
+
+  let rows = `<tr><td>Startup's decision</td><td>${userStart}</td><td>${spneStart}</td><td>${mark(userStart === spneStart)}</td></tr>`;
+  if (state.launch) {
+    const best = bestResponse(state.demand.toLowerCase());
+    const userResp = state.response === "Price War" ? "War" : "Accommodate";
+    const nm = r => r === "War" ? "Price War" : "Accommodate";
+    rows += `<tr><td>Incumbent's decision (${state.demand} demand)</td><td>${nm(userResp)}</td><td>${nm(best)}</td><td>${mark(userResp === best)}</td></tr>`;
+  }
+
+  const p = P[key];
+  const ex = (CONFIG.explanations || {})[key];
+  const explain = ex
+    ? `<h3>Why this outcome occurred</h3><p>${ex.why}</p>
+       <h3>Were the decisions rational?</h3><p>${ex.rational}</p>
+       <h3>Comparison with the equilibrium</h3><p>${ex.vsSPNE}</p>`
+    : `<p><i>Explanation text for this path has not been added to config.js yet.</i></p>`;
+
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stage 6: Game Theory Analysis</h2>
+      <p>Your outcome: <b>${key}</b> → Startup <b>${p.startup}</b>, Incumbent <b>${p.incumbent}</b> (${CONFIG.unit})</p>
+      <table class="cmp">
+        <tr><th>Decision</th><th>Your choice</th><th>SPNE choice</th><th>Result</th></tr>
+        ${rows}
+      </table>
+      ${explain}
+    </div>
+    <div class="card">
+      <h2>Theoretical Equilibrium (SPNE)</h2>
+      <p>Startup: <b>${spneStart}</b>. Incumbent: <b>${rH === "War" ? "Price War" : "Accommodate"}</b> if High, <b>${rL === "War" ? "Price War" : "Accommodate"}</b> if Low.</p>
+      <p>EU(Launch) = <b>${Number(euLaunch.toFixed(2))}</b> vs EU(Do Not Launch) = <b>${P.noLaunch.startup}</b>.</p>
+      <h3>Pareto efficiency vs equilibrium outcome</h3>
+      <div class="pareto">
+        ${paretoText(P, pH, pL, rH, rL, euLaunch)}
+      </div>
+      <h3>Non-credible threat (pruned by backward induction)</h3>
+      <p>The incumbent could threaten a price war under High demand to scare the startup out. But when High demand actually occurs, Price War pays it <b>${P.highWar.incumbent}</b> against <b>${P.highAccommodate.incumbent}</b> for Accommodate, so it would not carry out the threat. The threat is not credible and is pruned from the tree. Under Low demand, Price War pays <b>${P.lowWar.incumbent}</b> against <b>${P.lowAccommodate.incumbent}</b>, so that threat is credible.</p>
+      <button class="btn" id="restartBtn">Restart Game</button>
+    </div>`;
+  document.getElementById("restartBtn").onclick = resetGame;
+}
+
+render();
