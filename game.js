@@ -79,7 +79,6 @@ function render() {
       `<div class="card"><button class="btn" id="analysisBtn">See Analysis: Your Choices vs SPNE</button></div>`);
     document.getElementById("analysisBtn").onclick = () => { state.stage = 6; render(); window.scrollTo(0, 0); };
   }
-  if (typeof updateSide === "function") updateSide();   // refresh the live side panel (extras.js)
 }
 function renderIntro() {
   const pH = (CONFIG.pHigh * 100).toFixed(0);
