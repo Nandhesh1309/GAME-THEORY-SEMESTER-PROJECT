@@ -1,7 +1,7 @@
 const app = document.getElementById("app");
 const progress = document.getElementById("progress");
 const STAGES = ["Intro", "Startup", "Nature", "Incumbent", "Outcome", "Analysis"];
-const state = { stage: 1, launch: null, demand: null, response: null, mode: "solo" };
+const state = { stage: 1, launch: null, demand: null, response: null, mode: "solo", seriesLen: 1, series: { n: 1, k: 1, log: [], recorded: false } };
 const MODES = [
   { id: "solo", name: "Solo", desc: "One person plays both the Startup and the Incumbent." },
   { id: "duo", name: "Two players", desc: "Player 1 is the Startup, Player 2 is the Incumbent. Pass the device." },
@@ -39,6 +39,12 @@ function render() {
   else if (state.stage === 5) renderOutcome();
   else if (state.stage === 6) renderAnalysis();
   else if (state.stage === 7) renderLab();
+  else if (state.stage === 8) renderSeriesSummary();
+  if (state.stage === 6 && seriesOn()) {
+    const s = state.series;
+    app.insertAdjacentHTML("beforeend", `<div class="card"><p>${seriesBoard()}</p><button class="btn" id="seriesBackBtn">${s.k < s.n ? `Next market (${s.k + 1} of ${s.n})` : "See series summary"}</button></div>`);
+    document.getElementById("seriesBackBtn").onclick = seriesNext;
+  }
   if (state.stage === 5) {
     app.insertAdjacentHTML("beforeend",
       `<div class="card"><h2>Game Tree</h2><p>Yellow = the path you played. Payoffs are (Startup, Incumbent) in ${CONFIG.unit}.</p><div class="tree-wrap">${treeSVG()}</div></div>`);
@@ -73,6 +79,8 @@ function renderIntro() {
         <div class="fighter inc"><div class="ico">${tower}</div><h3>Incumbent</h3><p>The giant. Reacts after seeing demand.</p></div>
       </div>
       <div class="modes" id="modes"></div>
+      <p class="meta">HOW MANY MARKETS?</p>
+      <div class="modes" id="lens"></div>
       <div class="actions">
         <button class="btn big" id="startBtn">PLAY</button>
                <button class="btn big" id="rulesBtn">HOW TO PLAY</button>
@@ -97,9 +105,9 @@ function renderIntro() {
         </div>
       </div>
     </section>`;
-  renderModes();
+  renderModes(); renderLens();
   document.getElementById("labBtn").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
-  document.getElementById("startBtn").onclick = () => { state.stage = 2; render(); window.scrollTo(0, 0); };
+  document.getElementById("startBtn").onclick = () => { state.series = { n: state.seriesLen, k: 1, log: [], recorded: false }; state.launch = null; state.demand = null; state.response = null; state.stage = 2; render(); window.scrollTo(0, 0); };
   document.getElementById("rulesBtn").onclick = () => {
     const box = document.getElementById("rules");
     box.hidden = !box.hidden;
@@ -111,6 +119,7 @@ function renderStartup() {
   app.innerHTML = `
     <div class="card">
       <h2>Stage 2: Your Decision</h2>
+      ${seriesOn() ? `<p class="meta">MARKET ${state.series.k} OF ${state.series.n}</p>` : ""}
       ${roleNote("startup")}<p>Should the Startup launch the product?</p>
       <ul>
         <li><b>Launch:</b> You enter the market. Nature then decides demand, and the incumbent reacts.</li>
@@ -180,17 +189,16 @@ async function flipNature() {
 }
 
 function renderNoLaunchOutcome() {
+  recordRound();
   const p = CONFIG.payoffs.noLaunch;
   app.innerHTML = `
     <div class="card">
       <h2>Stage 5: Final Outcome</h2>
       <p>You chose <b>Do Not Launch</b>. The game ends with no market entry.</p>
       <div class="pay"><span>Startup: <b>${p.startup}</b></span><span>Incumbent: <b>${p.incumbent}</b></span><span>Unit: ${CONFIG.unit}</span></div>
-      <button class="btn" id="againBtn">Play Again</button>
+      ${againBtnHTML()}
     </div>`;
-  document.getElementById("againBtn").onclick = () => {
-    state.stage = 1; state.launch = null; state.demand = null; state.response = null; render();
-  };
+  bindAgain();
 }
 
 function renderIncumbent() {
@@ -222,6 +230,7 @@ function outcomeKey() {
 }
 
 function renderOutcome() {
+  recordRound();
   const key = outcomeKey();
   const p = CONFIG.payoffs[key];
   app.innerHTML = `
@@ -237,11 +246,9 @@ function renderOutcome() {
       <div class="result-box">
         <p>${state.demand} demand and the incumbent chose to ${state.response === "Price War" ? "fight with a price war" : "accommodate the entrant"}, so the startup earns <b>${p.startup}</b> and the incumbent earns <b>${p.incumbent}</b> (${CONFIG.unit}).</p>
       </div>
-      <button class="btn" id="againBtn">Play Again</button>
+      ${againBtnHTML()}
     </div>`;
-  document.getElementById("againBtn").onclick = () => {
-    state.stage = 1; state.launch = null; state.demand = null; state.response = null; render();
-  };
+  bindAgain();
 }
 
 function treeSVG() {
@@ -424,3 +431,73 @@ function renderAnalysis() {
 }
 
 render();
+// ---------- Series: several independent markets, one cumulative score ----------
+const seriesOn = () => state.series.n > 1;
+function recordRound() {
+  const s = state.series;
+  if (!seriesOn() || s.recorded) return;
+  const p = state.launch === false ? CONFIG.payoffs.noLaunch : CONFIG.payoffs[outcomeKey()];
+  s.log.push({ launch: state.launch !== false, demand: state.launch === false ? "-" : state.demand, resp: state.launch === false ? "-" : state.response, s: p.startup, i: p.incumbent });
+  s.recorded = true;
+}
+function seriesTotals() {
+  const L = state.series.log;
+  return { s: L.reduce((a, x) => a + x.s, 0), i: L.reduce((a, x) => a + x.i, 0), launches: L.filter(x => x.launch).length };
+}
+function seriesBoard() {
+  const s = state.series, t = seriesTotals();
+  return `<div class="pay"><span>Market: <b>${s.k}/${s.n}</b></span><span>Startup total: <b>${t.s}</b></span><span>Incumbent total: <b>${t.i}</b></span></div>`;
+}
+function againBtnHTML() {
+  if (!seriesOn()) return `<button class="btn" id="againBtn">Play Again</button>`;
+  const s = state.series;
+  return seriesBoard() + `<button class="btn" id="againBtn">${s.k < s.n ? `Next market (${s.k + 1} of ${s.n})` : "See series summary"}</button>`;
+}
+function bindAgain() {
+  document.getElementById("againBtn").onclick = () => {
+    if (seriesOn()) { seriesNext(); return; }
+    state.stage = 1; state.launch = null; state.demand = null; state.response = null; render();
+  };
+}
+function seriesNext() {
+  const s = state.series;
+  if (s.k < s.n) {
+    s.k++; s.recorded = false;
+    state.launch = null; state.demand = null; state.response = null;
+    state.stage = 2;
+  } else state.stage = 8;
+  render(); window.scrollTo(0, 0);
+}
+function seriesLossChance(n) {   // exact chance of a net loss if the Startup launches in all n markets
+  const P = CONFIG.payoffs, p = CONFIG.pHigh;
+  const sH = P["high" + bestResponse("high")].startup, sL = P["low" + bestResponse("low")].startup;
+  const C = (a, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (a - k + i) / i; return r; };
+  let pr = 0;
+  for (let k = 0; k <= n; k++) if (k * sH + (n - k) * sL < 0) pr += C(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
+  return pr;
+}
+function renderSeriesSummary() {
+  const P = CONFIG.payoffs, p = CONFIG.pHigh, s = state.series, t = seriesTotals();
+  const f = x => Number(x.toFixed(2));
+  const eu = p * P["high" + bestResponse("high")].startup + (1 - p) * P["low" + bestResponse("low")].startup;
+  const exp = t.launches * eu + (s.n - t.launches) * P.noLaunch.startup;
+  app.innerHTML = `<div class="card">
+    <h2>Series Summary</h2>
+    <div class="pay"><span>Startup total: <b>${t.s}</b></span><span>Incumbent total: <b>${t.i}</b></span><span>Unit: ${CONFIG.unit}</span></div>
+    <table class="cmp"><tr><th>#</th><th>Startup</th><th>Demand</th><th>Incumbent</th><th>Payoff (S, I)</th></tr>
+    ${s.log.map((x, k) => `<tr><td>${k + 1}</td><td>${x.launch ? "Launch" : "Stay out"}</td><td>${x.demand}</td><td>${x.resp}</td><td>(${x.s}, ${x.i})</td></tr>`).join("")}</table>
+    <div class="result-box">
+      <p>Each market was a fresh, independent copy of the same game, so the equilibrium in each one is unchanged. Your Startup total was <b>${t.s}</b>. For the choices you made, the expected total was <b>${f(exp)}</b> (${t.launches} launch${t.launches === 1 ? "" : "es"} × ${f(eu)}, plus 0 for each time you stayed out). The gap is luck from Nature's draws, not the quality of your decisions.</p>
+      <p>Launching in all ${s.n} markets has the highest expected total, <b>${f(s.n * eu)}</b>, but the chance of finishing with a net loss would still be <b>${f(seriesLossChance(s.n) * 100)}%</b>. A risk-neutral expected-utility model does not price in that risk.</p>
+    </div>
+    <button class="btn" id="seriesAgain">Play Again</button>
+    <button class="btn alt" id="seriesLab">Open the Lab</button></div>`;
+  document.getElementById("seriesAgain").onclick = resetGame;
+  document.getElementById("seriesLab").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
+}
+function renderLens() {
+  const box = document.getElementById("lens");
+  const opts = [{ n: 1, name: "One market", desc: "A single play of the game." }, { n: 3, name: "Series of 3", desc: "Three independent markets, scores add up." }, { n: 5, name: "Series of 5", desc: "Five independent markets, scores add up." }];
+  box.innerHTML = opts.map(o => `<button class="mode ${state.seriesLen === o.n ? "on" : ""}" data-n="${o.n}"><b>${o.name}</b><span>${o.desc}</span></button>`).join("");
+  box.querySelectorAll(".mode").forEach(b => b.onclick = () => { state.seriesLen = +b.dataset.n; renderLens(); });
+}
