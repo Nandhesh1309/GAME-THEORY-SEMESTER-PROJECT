@@ -562,3 +562,13 @@ function renderSeriesSetup() {
   });
   document.getElementById("setupBack").onclick = () => { state.stage = 1; render(); window.scrollTo(0, 0); };
 }
+
+// ---------- Arcade background: drifting coins ----------
+(function () {
+  for (let i = 0; i < 14; i++) {
+    const c = document.createElement("i"), s = 14 + Math.random() * 26;
+    c.className = "drift";
+    c.style.cssText = `left:${Math.random() * 100}vw;width:${s}px;height:${s}px;animation-duration:${14 + Math.random() * 18}s;animation-delay:${-Math.random() * 30}s`;
+    document.body.appendChild(c);
+  }
+})();
