@@ -177,14 +177,34 @@ function renderNature() {
       <div id="natureResult"></div>
     </div>`;
   document.getElementById("flipBtn").onclick = flipNature;
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
+    const vb = document.getElementById("voiceBox"); vb.disabled = true;
+    vb.parentElement.append(" (not supported in this browser)");
+  }
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+function speakText(text) {
+  return new Promise(res => {
+    const ss = window.speechSynthesis;
+    if (!ss || typeof SpeechSynthesisUtterance === "undefined") { res(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    const vs = ss.getVoices ? ss.getVoices() : [];
+    const v = vs.find(x => x.lang === "en-IN") || vs.find(x => /^en/i.test(x.lang));
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+    let done = false;
+    const fin = () => { if (!done) { done = true; res(); } };
+    u.onend = fin; u.onerror = fin;
+    setTimeout(fin, text.length * 90 + 2000);   // safety net: some browsers never fire onend
+    ss.speak(u);                                // queued, never cancels the previous line
+  });
+}
 async function narrate(text, speak) {
   const el = document.getElementById("narr"); if (!el) return;
   el.textContent = "";
-  for (const ch of text) { el.textContent += ch; await sleep(18); }
-  if (speak && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+  const talk = speak ? speakText(text) : Promise.resolve();   // voice starts together with the typing
+  for (const ch of text) { if (!document.getElementById("narr")) break; el.textContent += ch; await sleep(18); }
+  await talk;
 }
 
 async function flipNature() {
@@ -201,7 +221,7 @@ async function flipNature() {
     { transform: `translateY(0px) rotateY(${deg}deg)` }
   ], { duration: 2600, easing: "ease-in-out", fill: "forwards" });
   await narrate("Nature steps forward and tosses the coin high into the air...", speak);
-  await sleep(1700);
+  if (!speak) await sleep(1700);
   if (state.stage !== 3 || !document.getElementById("natureResult")) return;
   await narrate(`It lands. Random draw ${r.toFixed(3)}. Below ${CONFIG.pHigh} means High, so this is ${state.demand.toUpperCase()} demand.`, speak);
   const nr = document.getElementById("natureResult"); if (!nr) return;
