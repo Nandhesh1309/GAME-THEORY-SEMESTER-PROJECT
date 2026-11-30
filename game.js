@@ -1,7 +1,7 @@
 const app = document.getElementById("app");
 const progress = document.getElementById("progress");
 const STAGES = ["Intro", "Startup", "Nature", "Incumbent", "Outcome", "Analysis"];
-const state = { stage: 1, launch: null, demand: null, response: null, mode: "solo", seriesLen: 1, series: { n: 1, k: 1, log: [], recorded: false } };
+const state = { stage: 1, launch: null, demand: null, response: null, mode: "solo", maxStage: 0, seriesLen: 1, series: { n: 1, k: 1, log: [], recorded: false } };
 const MODES = [
   { id: "solo", name: "Solo", desc: "One person plays both the Startup and the Incumbent." },
   { id: "duo", name: "Two players", desc: "Player 1 is the Startup, Player 2 is the Incumbent. Pass the device." },
@@ -20,15 +20,40 @@ function roleNote(role) {
   return "";
 }
 
+function canJump(n) {
+  if (!seriesOn()) return true;                       // single market: move freely
+  if (n === 1) return true;
+  const rec = state.series.recorded;                  // series: only stages already reached in this market,
+  if (rec) return n >= 5 && n <= state.maxStage;      // and a finished market cannot be replayed
+  return n <= state.maxStage;
+}
+function jumpTo(n) {
+  if (!canJump(n)) return;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const draw = () => { if (!state.demand) state.demand = Math.random() < CONFIG.pHigh ? "High" : "Low"; };
+  if (n === 3 || n === 4) state.launch = true;
+  if (n >= 5 && state.launch === null) state.launch = true;
+  if (n >= 4 && state.launch !== false) draw();
+  if (n >= 5 && state.launch !== false && !state.response) state.response = bestResponse(state.demand.toLowerCase()) === "War" ? "Price War" : "Accommodate";
+  state.stage = n; render(); window.scrollTo(0, 0);
+}
 function renderProgress() {
   progress.innerHTML = STAGES.map((name, i) => {
     const n = i + 1;
     const cls = n === state.stage ? "active" : n < state.stage && state.stage !== 9 ? "done" : "";
-    return `<span class="step ${cls}">${n}. ${name}</span>`;
-  }).join(""); 
+    const ok = canJump(n);
+    return `<span class="step ${cls} ${ok ? "go" : "locked"}" data-s="${n}" role="button" tabindex="${ok ? 0 : -1}" aria-disabled="${!ok}">${n}. ${name}</span>`;
+  }).join("");
+  progress.querySelectorAll(".step.go").forEach(el => {
+    el.onclick = () => jumpTo(+el.dataset.s);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpTo(+el.dataset.s); } };
+  });
 }
 
 function render() {
+  if (state.stage === 5) recordRound();   // so the pills reflect a finished market on first draw
+  if (state.stage === 1 || state.stage === 9) state.maxStage = 0;
+  else if (state.stage >= 2 && state.stage <= 6) state.maxStage = Math.max(state.maxStage, state.stage);
   renderProgress();
     document.body.classList.toggle("home", state.stage === 1);
   if (state.stage === 1) renderIntro();
@@ -177,8 +202,10 @@ async function flipNature() {
   ], { duration: 2600, easing: "ease-in-out", fill: "forwards" });
   await narrate("Nature steps forward and tosses the coin high into the air...", speak);
   await sleep(1700);
+  if (state.stage !== 3 || !document.getElementById("natureResult")) return;
   await narrate(`It lands. Random draw ${r.toFixed(3)}. Below ${CONFIG.pHigh} means High, so this is ${state.demand.toUpperCase()} demand.`, speak);
-  document.getElementById("natureResult").innerHTML = `
+  const nr = document.getElementById("natureResult"); if (!nr) return;
+  nr.innerHTML = `
     <div class="result-box">
       <span class="demand-tag ${state.demand}">${state.demand.toUpperCase()} DEMAND</span>
       <p>${state.demand === "High" ? "A big market. There is room for both firms." : "A small market. Every rupee is contested."}</p>
@@ -431,7 +458,7 @@ function renderAnalysis() {
 
 render();
 // ---------- Series: several independent markets, one cumulative score ----------
-const seriesOn = () => state.series.n > 1;
+function seriesOn() { return state.series.n > 1; }
 function recordRound() {
   const s = state.series;
   if (!seriesOn() || s.recorded) return;
@@ -461,7 +488,7 @@ function bindAgain() {
 function seriesNext() {
   const s = state.series;
   if (s.k < s.n) {
-    s.k++; s.recorded = false;
+    s.k++; s.recorded = false; state.maxStage = 0;
     state.launch = null; state.demand = null; state.response = null;
     state.stage = 2;
   } else state.stage = 8;
