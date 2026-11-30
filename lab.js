@@ -72,9 +72,8 @@ function labSim() {
   const body = document.getElementById("labBody"), th = euSpne(CONFIG.pHigh);
   body.innerHTML = `<h3>Many founders launch into the same market</h3>
     <p>Each founder launches, Nature flips the weighted coin, and the Incumbent plays its equilibrium response. Choose how many founders.</p>
-    <div class="choices">${[10, 100, 1000, 5000].map(n => `<button class="btn ${n === 1000 ? "" : "alt"}" data-n="${n}">${n}</button>`).join("")}</div><div id="simOut"></div>`;
+    <div class="choices">${[10, 100, 1000, 5000].map(n => `<button class="btn alt" data-n="${n}">${n}</button>`).join("")}</div><div id="simOut"></div>`;
   const go = n => {
-    body.querySelectorAll("[data-n]").forEach(b => b.classList.toggle("alt", +b.dataset.n !== n));
     const r = runSim(n);
     document.getElementById("simOut").innerHTML = `<div class="pay"><span>Average payoff: <b>${f2(r.avg)}</b></span><span>Theory: <b>${f2(th)}</b></span><span>High draws: <b>${f2(r.hi / n * 100)}%</b></span></div>
       ${chart([{ pts: r.pts, cls: "a", name: "Running average payoff" }, { pts: [[r.pts[0][0], th], [n, th]], cls: "b", name: "Expected value (theory)" }], { x0: r.pts[0][0], x1: n, y0: -40, y1: 60, xl: "founders" })}
