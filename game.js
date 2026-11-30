@@ -38,6 +38,7 @@ function render() {
   else if (state.stage === 5 && state.launch === false) renderNoLaunchOutcome();
   else if (state.stage === 5) renderOutcome();
   else if (state.stage === 6) renderAnalysis();
+  else if (state.stage === 7) renderLab();
   if (state.stage === 5) {
     app.insertAdjacentHTML("beforeend",
       `<div class="card"><h2>Game Tree</h2><p>Yellow = the path you played. Payoffs are (Startup, Incumbent) in ${CONFIG.unit}.</p><div class="tree-wrap">${treeSVG()}</div></div>`);
@@ -75,6 +76,7 @@ function renderIntro() {
       <div class="actions">
         <button class="btn big" id="startBtn">PLAY</button>
                <button class="btn big" id="rulesBtn">HOW TO PLAY</button>
+        <button class="btn big alt" id="labBtn">OPEN THE LAB</button>
       </div>
       <p class="meta">1 DECISION · 1 ROLL OF CHANCE · 5 POSSIBLE OUTCOMES</p>
       <div id="rules" hidden>
@@ -96,6 +98,7 @@ function renderIntro() {
       </div>
     </section>`;
   renderModes();
+  document.getElementById("labBtn").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
   document.getElementById("startBtn").onclick = () => { state.stage = 2; render(); window.scrollTo(0, 0); };
   document.getElementById("rulesBtn").onclick = () => {
     const box = document.getElementById("rules");
@@ -414,8 +417,10 @@ function renderAnalysis() {
       <h3>Non-credible threat (pruned by backward induction)</h3>
       <p>The incumbent could threaten a price war under High demand to scare the startup out. But when High demand actually occurs, Price War pays it <b>${P.highWar.incumbent}</b> against <b>${P.highAccommodate.incumbent}</b> for Accommodate, so it would not carry out the threat. The threat is not credible and is pruned from the tree. Under Low demand, Price War pays <b>${P.lowWar.incumbent}</b> against <b>${P.lowAccommodate.incumbent}</b>, so that threat is credible.</p>
       <button class="btn" id="restartBtn">Restart Game</button>
+      <button class="btn alt" id="labBtn2">Open the Lab</button>
     </div>`;
   document.getElementById("restartBtn").onclick = resetGame;
+  document.getElementById("labBtn2").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
 }
 
 render();
