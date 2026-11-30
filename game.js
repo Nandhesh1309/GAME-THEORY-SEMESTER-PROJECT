@@ -139,12 +139,15 @@ async function flipNature() {
   document.getElementById("flipBtn").disabled = true;
   const coin = document.getElementById("coin");
   coin.classList.remove("idle");
-  coin.style.transition = "transform 2.6s cubic-bezier(.2,.7,.2,1)";
-  coin.style.transform = `translateY(-40px) rotateY(${state.demand === "High" ? 1800 : 1980}deg)`;
+   const deg = state.demand === "High" ? 1800 : 1980;
+  coin.animate([
+    { transform: "translateY(0px) rotateY(0deg)" },
+    { transform: `translateY(-60px) rotateY(${deg / 2}deg)`, offset: 0.5 },
+    { transform: `translateY(0px) rotateY(${deg}deg)` }
+  ], { duration: 2600, easing: "ease-in-out", fill: "forwards" });
   await narrate("Nature steps forward and tosses the coin high into the air...", speak);
   await sleep(1700);
   await narrate(`It lands. Random draw ${r.toFixed(3)}. Below ${CONFIG.pHigh} means High, so this is ${state.demand.toUpperCase()} demand.`, speak);
-  coin.style.transform = `translateY(0) rotateY(${state.demand === "High" ? 1800 : 1980}deg)`;
   document.getElementById("natureResult").innerHTML = `
     <div class="result-box">
       <span class="demand-tag ${state.demand}">${state.demand.toUpperCase()} DEMAND</span>
