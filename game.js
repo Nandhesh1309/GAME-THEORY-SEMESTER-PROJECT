@@ -85,13 +85,13 @@ function renderIntro() {
   const pL = (CONFIG.pLow * 100).toFixed(0);
   const rocket = `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
     <path d="M40 6 C55 17 57 38 51 54 H29 C23 38 25 17 40 6Z" fill="#f6eed9"/>
-    <circle cx="40" cy="30" r="7" fill="#7fb6a1"/>
-    <path d="M30 44 L16 62 L30 58Z" fill="#d99a2b"/><path d="M50 44 L64 62 L50 58Z" fill="#d99a2b"/>
+    <circle cx="40" cy="30" r="7" fill="#1f8a70"/>
+    <path d="M30 44 L16 62 L30 58Z" fill="#c8962e"/><path d="M50 44 L64 62 L50 58Z" fill="#c8962e"/>
     <path d="M33 56 H47 L40 76Z" fill="#ffcc4d"/></svg>`;
   const tower = `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
     <rect x="39" y="4" width="2.5" height="14" fill="#f6eed9"/><path d="M41.5 4 L56 9 L41.5 14Z" fill="#ffcc4d"/>
     <rect x="22" y="18" width="36" height="58" fill="#f6eed9"/><rect x="14" y="62" width="52" height="14" fill="#e6dcc0"/>
-    <g fill="#7fb6a1"><rect x="28" y="25" width="8" height="9"/><rect x="44" y="25" width="8" height="9"/>
+    <g fill="#b8402f"><rect x="28" y="25" width="8" height="9"/><rect x="44" y="25" width="8" height="9"/>
     <rect x="28" y="40" width="8" height="9"/><rect x="44" y="40" width="8" height="9"/>
     <rect x="34" y="66" width="12" height="10"/></g></svg>`;
   app.innerHTML = `
@@ -345,13 +345,13 @@ function treeSVG() {
     ${edge("highAccommodate", 520, 100, 720, 135, "Accommodate", 625, 128)}
     ${edge("lowWar", 520, 300, 720, 255, "Price War", 625, 262)}
     ${edge("lowAccommodate", 520, 300, 720, 335, "Accommodate", 625, 328)}
-    <circle cx="80" cy="240" r="16" fill="#f5c15a"/>
+    <circle cx="80" cy="240" r="16" fill="#38bdf8"/>
     <text class="nlbl" x="80" y="278" text-anchor="middle">Startup</text>
-    <rect x="285" y="185" width="30" height="30" fill="#ffd9b0"/>
+    <rect x="285" y="185" width="30" height="30" fill="#a78bfa"/>
     <text class="nlbl" x="300" y="170" text-anchor="middle">Nature</text>
-    <circle cx="520" cy="100" r="16" fill="#dff7ec"/>
+    <circle cx="520" cy="100" r="16" fill="#f87171"/>
     <text class="nlbl" x="520" y="75" text-anchor="middle">Incumbent</text>
-    <circle cx="520" cy="300" r="16" fill="#dff7ec"/>
+    <circle cx="520" cy="300" r="16" fill="#f87171"/>
     <text class="nlbl" x="520" y="275" text-anchor="middle">Incumbent</text>
     ${term("highWar", 55)}${term("highAccommodate", 135)}${term("lowWar", 255)}${term("lowAccommodate", 335)}${term("noLaunch", 440)}${nodeVals}${pruneText}
   </svg>`;
