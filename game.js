@@ -301,11 +301,11 @@ function paretoText(P, pH, pL, rH, rL, euLaunch) {
   const incEU = f(pH * P["high" + rH].incumbent + pL * P["low" + rL].incumbent);
   const best = P.highAccommodate.startup + P.highAccommodate.incumbent;
   const eq = `<p><b>Equilibrium (SPNE) expected payoffs:</b> (${f(euLaunch)}, ${incEU}). The actual payoff depends on Nature's draw.</p>`;
-  const eff = `<p><b>Efficient outcome:</b> High demand with Accommodate gives (${P.highAccommodate.startup}, ${P.highAccommodate.incumbent}), the highest joint payoff of <b>${best}</b>.</p>`;
+  const eff = `<p><b>Pareto-efficient outcome with the highest joint payoff:</b> High demand with Accommodate gives (${P.highAccommodate.startup}, ${P.highAccommodate.incumbent}), a joint payoff of <b>${best}</b>, the highest of all five outcomes.</p>`;
 
   if (state.launch === false) {
     const j = P.noLaunch.startup + P.noLaunch.incumbent;
-    return eff + eq + `<p><b>Your outcome:</b> Do Not Launch gives (${P.noLaunch.startup}, ${P.noLaunch.incumbent}), a joint payoff of ${j}, which is below ${best}. Staying out wastes the gains from entry, so it is not Pareto efficient.</p>`;
+    return eff + eq + `<p><b>Your outcome:</b> Do Not Launch gives (${P.noLaunch.startup}, ${P.noLaunch.incumbent}), a joint payoff of ${j}, which is below ${best}. Staying out is still Pareto efficient (the incumbent's ${P.noLaunch.incumbent} beats its ${P.highAccommodate.incumbent} at the best outcome, so the startup cannot be helped without hurting the incumbent), but it gives up the gains from entry, so the total payoff is lower.</p>`;
   }
   if (state.demand === "High") {
     const p = P.highAccommodate;
@@ -315,7 +315,7 @@ function paretoText(P, pH, pL, rH, rL, euLaunch) {
   }
   const w = P.lowWar, a = P.lowAccommodate;
   return eff + eq + `<p><b>Your demand: Low.</b> In the SPNE the incumbent fights, giving (${w.startup}, ${w.incumbent}), a joint payoff of ${w.startup + w.incumbent}, far below ${best}. ${state.response === "Price War"
-    ? "You reached this SPNE outcome, so the equilibrium here is not Pareto efficient."
+    ? `You reached this SPNE outcome. Both players would have preferred that the startup stayed out, since (${P.noLaunch.startup}, ${P.noLaunch.incumbent}) beats (${w.startup}, ${w.incumbent}) for both. This is the inefficiency of the equilibrium.`
     : `You played Accommodate instead, giving (${a.startup}, ${a.incumbent}), a joint payoff of ${a.startup + a.incumbent}, which is higher than the war, but the incumbent would not choose it.`}</p>`;
 }
 
