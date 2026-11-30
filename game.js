@@ -1,7 +1,24 @@
 const app = document.getElementById("app");
 const progress = document.getElementById("progress");
 const STAGES = ["Intro", "Startup", "Nature", "Incumbent", "Outcome", "Analysis"];
-const state = { stage: 1, launch: null, demand: null, response: null };
+const state = { stage: 1, launch: null, demand: null, response: null, mode: "solo" };
+const MODES = [
+  { id: "solo", name: "Solo", desc: "One person plays both the Startup and the Incumbent." },
+  { id: "duo", name: "Two players", desc: "Player 1 is the Startup, Player 2 is the Incumbent. Pass the device." },
+  { id: "cpu", name: "Vs computer", desc: "You are the Startup. The computer plays the rational Incumbent." }
+];
+function renderModes() {
+  const box = document.getElementById("modes");
+  box.innerHTML = MODES.map(m => `<button class="mode ${state.mode === m.id ? "on" : ""}" data-m="${m.id}"><b>${m.name}</b><span>${m.desc}</span></button>`).join("");
+  box.querySelectorAll(".mode").forEach(b => b.onclick = () => { state.mode = b.dataset.m; renderModes(); });
+}
+function roleNote(role) {
+  if (state.mode === "duo") return role === "startup"
+    ? `<div class="role start">Player 1 is the Startup. Make your choice, then pass the device to Player 2.</div>`
+    : `<div class="role inc">Player 2 is the Incumbent. You can see the demand. Choose your response.</div>`;
+  if (state.mode === "cpu" && role === "startup") return `<div class="role start">You are the Startup. The computer plays the Incumbent.</div>`;
+  return "";
+}
 
 function renderProgress() {
   progress.innerHTML = STAGES.map((name, i) => {
@@ -54,6 +71,7 @@ function renderIntro() {
         <div class="vs">VS</div>
         <div class="fighter inc"><div class="ico">${tower}</div><h3>Incumbent</h3><p>The giant. Reacts after seeing demand.</p></div>
       </div>
+      <div class="modes" id="modes"></div>
       <div class="actions">
         <button class="btn big" id="startBtn">PLAY</button>
                <button class="btn big" id="rulesBtn">HOW TO PLAY</button>
@@ -77,6 +95,7 @@ function renderIntro() {
         </div>
       </div>
     </section>`;
+  renderModes();
   document.getElementById("startBtn").onclick = () => { state.stage = 2; render(); window.scrollTo(0, 0); };
   document.getElementById("rulesBtn").onclick = () => {
     const box = document.getElementById("rules");
@@ -89,7 +108,7 @@ function renderStartup() {
   app.innerHTML = `
     <div class="card">
       <h2>Stage 2: Your Decision</h2>
-      <p>You are the Startup. Should you launch your product?</p>
+      ${roleNote("startup")}<p>Should the Startup launch the product?</p>
       <ul>
         <li><b>Launch:</b> You enter the market. Nature then decides demand, and the incumbent reacts.</li>
         <li><b>Do Not Launch:</b> You stay out. The game ends now with a certain payoff of
@@ -139,7 +158,7 @@ async function flipNature() {
   document.getElementById("flipBtn").disabled = true;
   const coin = document.getElementById("coin");
   coin.classList.remove("idle");
-   const deg = state.demand === "High" ? 1800 : 1980;
+  const deg = state.demand === "High" ? 1800 : 1980;
   coin.animate([
     { transform: "translateY(0px) rotateY(0deg)" },
     { transform: `translateY(-60px) rotateY(${deg / 2}deg)`, offset: 0.5 },
@@ -172,17 +191,25 @@ function renderNoLaunchOutcome() {
 }
 
 function renderIncumbent() {
+  const cpu = state.mode === "cpu";
+  const best = bestResponse(state.demand.toLowerCase()) === "War" ? "Price War" : "Accommodate";
   app.innerHTML = `
     <div class="card">
       <h2>Stage 4: Incumbent's Decision</h2>
+      ${cpu ? `<div class="role inc">The computer plays the Incumbent, using the rational best response.</div>` : roleNote("inc")}
       <p>The startup has launched. The incumbent observes market demand:</p>
       <span class="demand-tag ${state.demand}">${state.demand.toUpperCase()} DEMAND</span>
-      <p>Now choose the incumbent's response.</p>
+      ${cpu ? `<p id="cpuMsg">The computer is choosing its response...</p>` : `<p>Now choose the incumbent's response.</p>
       <div class="choices">
         <button class="btn alt" id="warBtn">Start Price War</button>
         <button class="btn" id="accBtn">Accommodate</button>
-      </div>
+      </div>`}
     </div>`;
+  if (cpu) {
+    setTimeout(() => { const el = document.getElementById("cpuMsg"); if (state.stage === 4 && el) el.innerHTML = `The computer chose: <b>${best}</b>.`; }, 900);
+    setTimeout(() => { if (state.stage !== 4) return; state.response = best; state.stage = 5; render(); window.scrollTo(0, 0); }, 2200);
+    return;
+  }
   document.getElementById("warBtn").onclick = () => { state.response = "Price War"; state.stage = 5; render(); };
   document.getElementById("accBtn").onclick = () => { state.response = "Accommodate"; state.stage = 5; render(); };
 }
