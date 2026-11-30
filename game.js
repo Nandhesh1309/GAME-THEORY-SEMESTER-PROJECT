@@ -23,7 +23,7 @@ function roleNote(role) {
 function renderProgress() {
   progress.innerHTML = STAGES.map((name, i) => {
     const n = i + 1;
-    const cls = n === state.stage ? "active" : n < state.stage ? "done" : "";
+    const cls = n === state.stage ? "active" : n < state.stage && state.stage !== 9 ? "done" : "";
     return `<span class="step ${cls}">${n}. ${name}</span>`;
   }).join(""); 
 }
@@ -40,6 +40,7 @@ function render() {
   else if (state.stage === 6) renderAnalysis();
   else if (state.stage === 7) renderLab();
   else if (state.stage === 8) renderSeriesSummary();
+  else if (state.stage === 9) renderSeriesSetup();
   if (state.stage === 6 && seriesOn()) {
     const s = state.series;
     app.insertAdjacentHTML("beforeend", `<div class="card"><p>${seriesBoard()}</p><button class="btn" id="seriesBackBtn">${s.k < s.n ? `Next market (${s.k + 1} of ${s.n})` : "See series summary"}</button></div>`);
@@ -79,8 +80,6 @@ function renderIntro() {
         <div class="fighter inc"><div class="ico">${tower}</div><h3>Incumbent</h3><p>The giant. Reacts after seeing demand.</p></div>
       </div>
       <div class="modes" id="modes"></div>
-      <p class="meta">HOW MANY MARKETS?</p>
-      <div class="modes" id="lens"></div>
       <div class="actions">
         <button class="btn big" id="startBtn">PLAY</button>
                <button class="btn big" id="rulesBtn">HOW TO PLAY</button>
@@ -105,9 +104,9 @@ function renderIntro() {
         </div>
       </div>
     </section>`;
-  renderModes(); renderLens();
+  renderModes();
   document.getElementById("labBtn").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
-  document.getElementById("startBtn").onclick = () => { state.series = { n: state.seriesLen, k: 1, log: [], recorded: false }; state.launch = null; state.demand = null; state.response = null; state.stage = 2; render(); window.scrollTo(0, 0); };
+  document.getElementById("startBtn").onclick = () => { state.stage = 9; render(); window.scrollTo(0, 0); };
   document.getElementById("rulesBtn").onclick = () => {
     const box = document.getElementById("rules");
     box.hidden = !box.hidden;
@@ -495,9 +494,24 @@ function renderSeriesSummary() {
   document.getElementById("seriesAgain").onclick = resetGame;
   document.getElementById("seriesLab").onclick = () => { state.stage = 7; render(); window.scrollTo(0, 0); };
 }
-function renderLens() {
-  const box = document.getElementById("lens");
-  const opts = [{ n: 1, name: "One market", desc: "A single play of the game." }, { n: 3, name: "Series of 3", desc: "Three independent markets, scores add up." }, { n: 5, name: "Series of 5", desc: "Five independent markets, scores add up." }];
-  box.innerHTML = opts.map(o => `<button class="mode ${state.seriesLen === o.n ? "on" : ""}" data-n="${o.n}"><b>${o.name}</b><span>${o.desc}</span></button>`).join("");
-  box.querySelectorAll(".mode").forEach(b => b.onclick = () => { state.seriesLen = +b.dataset.n; renderLens(); });
+function renderSeriesSetup() {
+  const opts = [
+    { n: 1, name: "One market", desc: "A single play of the game." },
+    { n: 3, name: "Series of 3", desc: "Three independent markets. Your scores add up." },
+    { n: 5, name: "Series of 5", desc: "Five independent markets. Your scores add up." }
+  ];
+  const modeName = MODES.find(m => m.id === state.mode).name;
+  app.innerHTML = `<div class="card">
+    <h2>How many markets do you want to play?</h2>
+    <p class="meta">MODE: ${modeName.toUpperCase()}</p>
+    <p>In a series, every market is a fresh, independent copy of the same game, and your payoffs add up. The equilibrium in each market does not change.</p>
+    <div class="modes" id="lens">${opts.map(o => `<button class="mode" data-n="${o.n}"><b>${o.name}</b><span>${o.desc}</span></button>`).join("")}</div>
+    <button class="btn alt" id="setupBack">Back</button></div>`;
+  app.querySelectorAll("#lens .mode").forEach(b => b.onclick = () => {
+    state.seriesLen = +b.dataset.n;
+    state.series = { n: state.seriesLen, k: 1, log: [], recorded: false };
+    state.launch = null; state.demand = null; state.response = null;
+    state.stage = 2; render(); window.scrollTo(0, 0);
+  });
+  document.getElementById("setupBack").onclick = () => { state.stage = 1; render(); window.scrollTo(0, 0); };
 }
